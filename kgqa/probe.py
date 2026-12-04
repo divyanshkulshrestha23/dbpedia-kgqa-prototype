@@ -9,7 +9,7 @@ RESOURCE_PREFIX = "http://dbpedia.org/resource/"
 SAFE_URI = re.compile(r'[^<>"{}|\\^`\s]+')
 SAFE_KEYWORD = re.compile(r"[A-Za-z0-9 ]+")
 
-# Properties that never help answer a question (seen in the DTU probe in M0).
+# Properties that never help answer a question (e.g. on dbr:Delhi_Technological_University).
 NOISE_PROPERTIES = [
     "http://dbpedia.org/ontology/wikiPageWikiLink",
     "http://dbpedia.org/property/wikiPageUsesTemplate",
@@ -18,7 +18,7 @@ NOISE_PROPERTIES = [
 ]
 
 
-def build_probe_query(uri: str, keyword: str | None = None, limit: int = 50) -> ValueError:
+def build_probe_query(uri: str, keyword: str | None = None, limit: int = 50) -> str:
     """Build a query listing an entity's properties and values.
 
     Raises ValueError if uri or keyword is unsafe.
@@ -52,6 +52,6 @@ def probe_entity(uri: str, keyword: str | None = None, limit: int = 50) -> dict:
         query = build_probe_query(uri, keyword, limit)
     except ValueError as e:
         return {"type": "error", "message": str(e), "query_sent": None}
-        # Known limitation: a keyword like "load" or "drop" passes here but is
-        # rejected by run_sparql's read-only guard. Safe, just over-cautious.
+    # Known limitation: a keyword like "load" or "drop" passes here but is
+    # rejected by run_sparql's read-only guard. Safe, just over-cautious.
     return run_sparql(query, limit=limit)

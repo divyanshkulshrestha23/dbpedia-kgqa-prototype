@@ -5,7 +5,7 @@ A small tool-calling agent for answering natural-language questions over DBpedia
 ## Status
 - [x] `run_sparql`: guarded SPARQL tool (read-only check, adds DISTINCT/LIMIT, timeouts, never raises, keeps datatypes and language tags)
 - [x] `probe_entity`: list an entity's actual properties (dbo: vs dbp:)
-- [ ] `lookup_entity`: entity linking via DBpedia Lookup
+- [x] `lookup_entity`: entity linking via DBpedia Lookup
 - [ ] `search_properties`: retrieval over the DBpedia ontology
 - [ ] LangGraph agent + evaluation on Text2SPARQL DB26 (set-based P/R/F1)
 
@@ -18,6 +18,7 @@ Findings from running queries on https://dbpedia.org/sparql (December 2026):
 ## Run the tests
     python -m pip install requests pytest
     python -m pytest tests -v
+    Live tests are skipped (not failed) if a DBpedia service can't be reached.
 
 Set the `DBPEDIA_ENDPOINT` environment variable to use a different SPARQL endpoint.
 

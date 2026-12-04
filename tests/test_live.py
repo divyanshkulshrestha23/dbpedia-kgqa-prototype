@@ -1,26 +1,5 @@
-import pytest
-
 from kgqa.sparql import run_sparql
-
-Q5 = """PREFIX dbo: <http://dbpedia.org/ontology/>
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-        SELECT ?kingdom
-        WHERE {
-          {
-            SELECT ?species ?kingdom
-            WHERE {
-              ?species a dbo:Species ;
-                      dbo:conservationStatus ?status ;
-                      dbo:kingdom ?kingdom .
-              FILTER (regex(str(?status), "Endangered|Critically endangered", "i"))
-            }
-          }
-        }
-        GROUP BY ?kingdom
-        ORDER BY DESC(COUNT(DISTINCT ?species))
-        LIMIT 3"""
-
+from kgqa.probe import probe_entity
 
 Q5_NO_DISTINCT = """PREFIX dbo: <http://dbpedia.org/ontology/>
 PREFIX dbr: <http://dbpedia.org/resource/>
@@ -31,8 +10,8 @@ SELECT ?city ?pop WHERE {
 
 def test_india_capital():
     out = run_sparql("SELECT ?c WHERE { <http://dbpedia.org/resource/India> <http://dbpedia.org/ontology/capital> ?c }")
-    assert out['type'] == 'select', out
-    capitals =[row["c"]["value"] for row in out["rows"]]
+    assert out["type"] == "select", out
+    capitals = [row["c"]["value"] for row in out["rows"]]
     assert "http://dbpedia.org/resource/New_Delhi" in capitals
 
 
@@ -43,3 +22,11 @@ def test_mumbai_no_duplicates():
     cities = [row["city"]["value"] for row in out["rows"]]
     assert "http://dbpedia.org/resource/Mumbai" in cities
     assert len(cities) == len(set(cities))
+
+
+def test_probe_dtu_city_shows_dbo_and_dbp():
+    out = probe_entity("http://dbpedia.org/resource/Delhi_Technological_University", "city")
+    assert out["type"] == "select", out
+    props = [row["p"]["value"] for row in out["rows"]]
+    assert "http://dbpedia.org/ontology/city" in props
+    assert "http://dbpedia.org/property/city" in props

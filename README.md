@@ -17,8 +17,7 @@ Findings from running queries on https://dbpedia.org/sparql (December 2026):
 
 ## Run the tests
     python -m pip install requests pytest
-    python -m pytest tests/test_prepare_query.py -v   # offline
-    python -m pytest tests/test_live.py -v            # calls dbpedia.org
+    python -m pytest tests -v
 
 Set the `DBPEDIA_ENDPOINT` environment variable to use a different SPARQL endpoint.
 

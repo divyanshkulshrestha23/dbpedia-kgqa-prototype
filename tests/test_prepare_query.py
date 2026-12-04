@@ -2,6 +2,7 @@ import pytest
 
 from kgqa.sparql import prepare_query
 
+# DB26 gold query 27: note the "#" inside <...rdf-syntax-ns#type>.
 Q27 = """SELECT DISTINCT ?uri
 WHERE
 {

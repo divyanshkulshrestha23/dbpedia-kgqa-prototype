@@ -19,18 +19,13 @@ OUTER_SELECT = re.compile(r"\bSELECT\b(?!\s+(?:DISTINCT|REDUCED)\b)", re.IGNOREC
 
 LIMIT_CLAUSE = re.compile(r"\bLIMIT\s+\d+", re.IGNORECASE)
 
+
 def prepare_query(query: str, limit: int = 100) -> str:
     """Validate and rewrite a query. Raises ValueError if not allowed.
 
     Rules: only SELECT/ASK; add DISTINCT to the outer SELECT;
     add LIMIT to SELECT queries that have no outer LIMIT.
     """
-    # TODO 1: reject update keywords (UPDATE_KEYWORDS.search(query))
-    # TODO 2: find the query form, skipping PREFIX/BASE lines at the top
-    #         -> "SELECT" or "ASK", otherwise ValueError
-    # TODO 3: if ASK, return the query unchanged
-    # TODO 4: add DISTINCT after the FIRST SELECT if not already DISTINCT/REDUCED
-    # TODO 5: add LIMIT if the outer query has none
     if UPDATE_KEYWORDS.search(query):
         raise ValueError("Only read queries (SELECT/ASK) are allowed.")
 
@@ -42,8 +37,11 @@ def prepare_query(query: str, limit: int = 100) -> str:
         return query  # ASK returns true/false: nothing to dedupe or limit
     if form != "SELECT":
         raise ValueError(f"Unsupported query form: {form or 'empty query'}. Use SELECT or ASK.")
+
+    # count=1: only the first (outer) SELECT, so subqueries are left alone.
     query = OUTER_SELECT.sub("SELECT DISTINCT", query, count=1)
 
+    # An outer LIMIT always follows the last "}"; a subquery's LIMIT does not.
     after_last_brace = query[query.rfind("}") + 1:]
     if not LIMIT_CLAUSE.search(after_last_brace):
         query = query.rstrip() + f"\nLIMIT {limit}"
@@ -54,8 +52,8 @@ def prepare_query(query: str, limit: int = 100) -> str:
 def _simplify_cell(cell: dict) -> dict:
     """Turn one SPARQL JSON cell into {value, type, datatype?, lang?}.
 
-    We keep datatype and language tag on purpose: Q12 showed that
-    "December 1899"@en and the integer 1869 behave differently.
+    Datatype and language tag are kept because DBpedia mixes them within
+    one property (e.g. "December 1899"@en next to the integer 1869).
     """
     out = {"value": cell.get("value"), "type": cell.get("type")}
     if "datatype" in cell:
@@ -67,14 +65,12 @@ def _simplify_cell(cell: dict) -> dict:
 
 def run_sparql(query: str, limit: int = 100, timeout: int = 30) -> dict:
     """Run a guarded query. Never raises; errors come back as data."""
-    # Step 1: guard and rewrite. A rejected query never reaches the network.
     try:
         sent = prepare_query(query, limit)
     except ValueError as e:
         return {"type": "error", "message": str(e), "query_sent": None}
 
-    # Step 2: call the endpoint. Two timeouts: Virtuoso's (milliseconds, a URL
-    # param) and requests' (seconds), so neither side hangs forever.
+    # Virtuoso's timeout is in milliseconds; requests' is in seconds.
     try:
         resp = requests.get(
             ENDPOINT,
@@ -89,16 +85,14 @@ def run_sparql(query: str, limit: int = 100, timeout: int = 30) -> dict:
             },
             timeout=timeout,
         )
-        resp.raise_for_status()  # turns HTTP 4xx/5xx into an exception
+        resp.raise_for_status()
         data = resp.json()
     except requests.exceptions.RequestException as e:
-        # Timeouts, connection errors, HTTP errors (Virtuoso's syntax errors
-        # arrive as HTTP errors too). Short message the LLM can read.
+        # Virtuoso reports SPARQL syntax errors as HTTP errors, so they land here too.
         return {"type": "error", "message": f"{type(e).__name__}: {str(e)[:300]}", "query_sent": sent}
     except ValueError:
         return {"type": "error", "message": "Endpoint did not return JSON.", "query_sent": sent}
 
-    # Step 3: parse. ASK answers have "boolean"; SELECT answers have "results".
     if "boolean" in data:
         return {"type": "ask", "result": data["boolean"], "query_sent": sent}
 

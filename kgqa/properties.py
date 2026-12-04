@@ -20,7 +20,7 @@ STOPWORDS = {"a", "an", "and", "by", "for", "in", "is", "of", "on", "the", "to",
 LABEL_WEIGHT = 3
 NAME_WEIGHT = 2
 COMMENT_WEIGHT = 1
-EXACT_LABEL_BONUS = 3
+EXACT_MATCH_BONUS = 5
 COMMENT_PREVIEW = 200
 
 
@@ -40,15 +40,18 @@ def local_name(uri: str) -> str:
     return uri.rsplit("/", 1)[-1]
 
 
-def score_term(query_tokens: set[str], concept: str, term: dict) -> int:
-    label = term.get("label", "")
+def score_term(query_tokens: set[str], term: dict) -> int:
+    label_tokens = tokenize(term.get("label", ""))
+    name_tokens = tokenize(local_name(term["uri"]))
     score = (
-        LABEL_WEIGHT * len(query_tokens & tokenize(label))
-        + NAME_WEIGHT * len(query_tokens & tokenize(local_name(term["uri"])))
+        LABEL_WEIGHT * len(query_tokens & label_tokens)
+        + NAME_WEIGHT * len(query_tokens & name_tokens)
         + COMMENT_WEIGHT * len(query_tokens & tokenize(term.get("comment", "")))
     )
-    if label.lower() == concept.lower():
-        score += EXACT_LABEL_BONUS
+    # Bonus when the concept is exactly the label or the name (after stemming),
+    # e.g. "films" -> dbo:Film, whose English label is "movie".
+    if query_tokens and query_tokens in (label_tokens, name_tokens):
+        score += EXACT_MATCH_BONUS
     return score
 
 
@@ -60,7 +63,7 @@ def rank_terms(concept: str, terms: list[dict], kind: str | None = None, top_k: 
     for term in terms:
         if term["kind"] not in allowed:
             continue
-        score = score_term(query_tokens, concept.strip(), term)
+        score = score_term(query_tokens, term)
         if score > 0:
             scored.append((score, term))
     scored.sort(key=lambda pair: (-pair[0], pair[1]["uri"]))

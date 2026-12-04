@@ -22,7 +22,10 @@ TERMS = [
      "comment": "", "domain": None, "range": None},
     {"uri": DBO + "releaseDate", "kind": "datatype_property", "label": "release date",
      "comment": "", "domain": None, "range": None},
-    {"uri": DBO + "Film", "kind": "class", "label": "film", "comment": "", "domain": None, "range": None},
+    {"uri": DBO + "Film", "kind": "class", "label": "movie", "comment": "", "domain": None, "range": None},
+    {"uri": DBO + "FilmFestival", "kind": "class", "label": "film festival", "comment": "", "domain": None, "range": None},
+    {"uri": DBO + "director", "kind": "object_property", "label": "director", "comment": "", "domain": None, "range": None},
+    {"uri": DBO + "deputyDirector", "kind": "object_property", "label": "deputy director", "comment": "", "domain": None, "range": None},
     {"uri": DBO + "Country", "kind": "class", "label": "country", "comment": "", "domain": None, "range": None},
 ]
 
@@ -44,9 +47,15 @@ def test_label_match_ranks_first():
     assert results[0]["uri"] == DBO + "musicComposer"
 
 
-def test_plural_matches_singular_label():
+def test_plural_matches_name_even_when_label_differs():
+    # dbo:Film's English label is "movie", so only its name matches "films".
     results = rank_terms("films", TERMS, kind="class")
     assert results[0]["uri"] == DBO + "Film"
+
+
+def test_exact_match_beats_longer_label():
+    results = rank_terms("director", TERMS, kind="property")
+    assert results[0]["uri"] == DBO + "director"
 
 
 def test_comment_match_counts_but_less_than_label():

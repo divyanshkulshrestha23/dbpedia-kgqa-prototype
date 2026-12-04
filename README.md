@@ -4,7 +4,7 @@ A small tool-calling agent for answering natural-language questions over DBpedia
 
 ## Status
 - [x] `run_sparql`: guarded SPARQL tool (read-only check, adds DISTINCT/LIMIT, timeouts, never raises, keeps datatypes and language tags)
-- [ ] `probe_entity`: list an entity's actual properties (dbo: vs dbp:)
+- [x] `probe_entity`: list an entity's actual properties (dbo: vs dbp:)
 - [ ] `lookup_entity`: entity linking via DBpedia Lookup
 - [ ] `search_properties`: retrieval over the DBpedia ontology
 - [ ] LangGraph agent + evaluation on Text2SPARQL DB26 (set-based P/R/F1)

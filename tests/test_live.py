@@ -1,4 +1,5 @@
 import pytest
+
 from kgqa.sparql import run_sparql
 from kgqa.probe import probe_entity
 from kgqa.lookup import lookup_entity
@@ -50,4 +51,4 @@ def test_lookup_berlin():
     out = lookup_entity("Berlin", max_results=3)
     skip_if_unreachable(out)
     assert out["type"] == "entities", out
-    assert out["results"][0]["uri"] == "http://dbpedia.org/resource/Berlin"
+    assert "http://dbpedia.org/resource/Berlin" in [r["uri"] for r in out["results"]]

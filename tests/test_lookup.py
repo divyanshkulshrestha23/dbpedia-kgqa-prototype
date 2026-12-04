@@ -1,7 +1,9 @@
+import pytest
 import requests
 
 import kgqa.lookup as lookup_module
-from kgqa.lookup import lookup_entity, parse_lookup_response
+from kgqa.lookup import build_label_query, lookup_entity, parse_label_rows, parse_lookup_response
+from kgqa.sparql import prepare_query
 
 BERLIN = "http://dbpedia.org/resource/Berlin"
 TENNIS_BORUSSIA = "http://dbpedia.org/resource/Tennis_Borussia_Berlin"
@@ -83,42 +85,113 @@ def test_malformed_ref_count_becomes_zero():
     assert parse_lookup_response(data)[0]["ref_count"] == 0
 
 
+# ---------- build_label_query / parse_label_rows (fallback) ----------
+
+def test_label_query_uses_exact_english_label():
+    q = build_label_query("Berlin")
+    assert '?s rdfs:label "Berlin"@en' in q
+
+
+def test_label_query_skips_categories():
+    q = build_label_query("Berlin")
+    assert '!STRSTARTS(STR(?s), "http://dbpedia.org/resource/Category:")' in q
+
+
+def test_label_query_escapes_quotes_and_backslashes():
+    q = build_label_query('Say "Hi" \\o/')
+    assert 'Say \\"Hi\\" \\\\o/' in q
+
+
+def test_label_query_rejects_newline():
+    with pytest.raises(ValueError):
+        build_label_query("Berlin\n} DROP")
+
+
+def test_label_query_passes_the_sparql_guard():
+    sent = prepare_query(build_label_query("Berlin"))
+    assert "SELECT DISTINCT ?entity ?type" in sent
+
+
+def test_label_rows_grouped_per_entity():
+    rows = [
+        {"entity": {"value": BERLIN}, "type": {"value": "http://dbpedia.org/ontology/City"}},
+        {"entity": {"value": BERLIN}, "type": {"value": "http://dbpedia.org/ontology/Place"}},
+        {"entity": {"value": TENNIS_BORUSSIA}},
+    ]
+    results = parse_label_rows(rows, "Berlin")
+    assert [r["uri"] for r in results] == [BERLIN, TENNIS_BORUSSIA]
+    assert results[0]["types"] == ["City", "Place"]
+    assert results[1]["types"] == []
+    assert results[0]["ref_count"] is None
+
+
 # ---------- lookup_entity (network replaced with fakes) ----------
+
+def fake_sparql_rows(*args, **kwargs):
+    return {"type": "select", "vars": ["entity", "type"], "total": 1, "query_sent": "...",
+            "rows": [{"entity": {"value": BERLIN}, "type": {"value": "http://dbpedia.org/ontology/City"}}]}
+
+
+def fake_sparql_error(*args, **kwargs):
+    return {"type": "error", "message": "ReadTimeout: simulated", "query_sent": "..."}
+
+
+def fail_if_called(*args, **kwargs):
+    raise AssertionError("SPARQL fallback should not run when Lookup works")
+
+
+def lookup_times_out(*args, **kwargs):
+    raise requests.exceptions.ConnectTimeout("simulated")
+
 
 def test_empty_name_is_an_error():
     out = lookup_entity("   ")
     assert out["type"] == "error"
 
 
-def test_successful_lookup(monkeypatch):
+def test_successful_lookup_skips_fallback(monkeypatch):
     monkeypatch.setattr(lookup_module.requests, "get", lambda *args, **kwargs: FakeResponse(SAMPLE))
+    monkeypatch.setattr(lookup_module, "run_sparql", fail_if_called)
     out = lookup_entity("  Berlin ")
     assert out["type"] == "entities"
+    assert out["source"] == "lookup"
     assert out["query"] == "Berlin"
     assert out["results"][0]["uri"] == BERLIN
 
 
-def test_timeout_becomes_error(monkeypatch):
-    def fake_get(*args, **kwargs):
-        raise requests.exceptions.ConnectTimeout("simulated")
+def test_timeout_falls_back_to_label_search(monkeypatch):
+    monkeypatch.setattr(lookup_module.requests, "get", lookup_times_out)
+    monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_rows)
+    out = lookup_entity("Berlin")
+    assert out["type"] == "entities"
+    assert out["source"] == "sparql_label"
+    assert out["results"][0]["uri"] == BERLIN
+    assert out["lookup_error"].startswith("ConnectTimeout")
 
-    monkeypatch.setattr(lookup_module.requests, "get", fake_get)
+
+def test_http_error_falls_back_to_label_search(monkeypatch):
+    monkeypatch.setattr(lookup_module.requests, "get", lambda *args, **kwargs: FakeResponse({}, status_code=500))
+    monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_rows)
+    out = lookup_entity("Berlin")
+    assert out["source"] == "sparql_label"
+    assert "HTTPError" in out["lookup_error"]
+
+
+def test_non_json_reply_falls_back(monkeypatch):
+    monkeypatch.setattr(lookup_module.requests, "get", lambda *args, **kwargs: FakeResponse({}, valid_json=False))
+    monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_rows)
+    out = lookup_entity("Berlin")
+    assert out["source"] == "sparql_label"
+    assert out["lookup_error"] == "Lookup did not return JSON."
+
+
+def test_both_failing_reports_both_errors(monkeypatch):
+    monkeypatch.setattr(lookup_module.requests, "get", lookup_times_out)
+    monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_error)
     out = lookup_entity("Berlin")
     assert out["type"] == "error"
     assert "ConnectTimeout" in out["message"]
-
-
-def test_http_error_becomes_error(monkeypatch):
-    monkeypatch.setattr(lookup_module.requests, "get", lambda *args, **kwargs: FakeResponse({}, status_code=500))
-    out = lookup_entity("Berlin")
-    assert out["type"] == "error"
-    assert "HTTPError" in out["message"]
-
-
-def test_non_json_reply_becomes_error(monkeypatch):
-    monkeypatch.setattr(lookup_module.requests, "get", lambda *args, **kwargs: FakeResponse({}, valid_json=False))
-    out = lookup_entity("Berlin")
-    assert out == {"type": "error", "message": "Lookup did not return JSON."}
+    assert "ReadTimeout" in out["message"]
 
 
 def test_request_parameters(monkeypatch):

@@ -9,6 +9,7 @@ import requests
 from kgqa.sparql import USER_AGENT, run_sparql
 
 LOOKUP_ENDPOINT = os.environ.get("DBPEDIA_LOOKUP_ENDPOINT", "https://lookup.dbpedia.org/api/search")
+SKIP_LOOKUP = os.environ.get("DBPEDIA_SKIP_LOOKUP") == "1"
 
 HIGHLIGHT_TAGS = re.compile(r"</?b>", re.IGNORECASE)
 CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
@@ -121,10 +122,14 @@ def lookup_entity(name: str, max_results: int = 5, timeout: int = 15) -> dict:
 
     Tries DBpedia Lookup first and falls back to an exact-label SPARQL
     search if Lookup fails (it is unreachable from some networks).
+    Set DBPEDIA_SKIP_LOOKUP=1 to skip Lookup and use only the label search.
     """
     name = name.strip()
     if not name:
         return {"type": "error", "message": "Cannot look up an empty name."}
+
+    if SKIP_LOOKUP:
+        return label_search(name, max_results)
 
     primary = _lookup_api(name, max_results, timeout)
     if primary["type"] == "entities":

@@ -185,6 +185,19 @@ def test_non_json_reply_falls_back(monkeypatch):
     assert out["lookup_error"] == "Lookup did not return JSON."
 
 
+def test_skip_flag_skips_lookup(monkeypatch):
+    def fail_get(*args, **kwargs):
+        raise AssertionError("Lookup should not be called when skipping is on")
+
+    monkeypatch.setattr(lookup_module, "SKIP_LOOKUP", True)
+    monkeypatch.setattr(lookup_module.requests, "get", fail_get)
+    monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_rows)
+    out = lookup_entity("Berlin")
+    assert out["source"] == "sparql_label"
+    assert out["results"][0]["uri"] == BERLIN
+    assert "lookup_error" not in out
+
+
 def test_both_failing_reports_both_errors(monkeypatch):
     monkeypatch.setattr(lookup_module.requests, "get", lookup_times_out)
     monkeypatch.setattr(lookup_module, "run_sparql", fake_sparql_error)

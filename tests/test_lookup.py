@@ -5,6 +5,12 @@ import kgqa.lookup as lookup_module
 from kgqa.lookup import build_label_query, lookup_entity, parse_label_rows, parse_lookup_response
 from kgqa.sparql import prepare_query
 
+
+@pytest.fixture(autouse=True)
+def lookup_enabled(monkeypatch):
+    """Tests assume Lookup is on, even if DBPEDIA_SKIP_LOOKUP is set in the shell."""
+    monkeypatch.setattr(lookup_module, "SKIP_LOOKUP", False)
+
 BERLIN = "http://dbpedia.org/resource/Berlin"
 TENNIS_BORUSSIA = "http://dbpedia.org/resource/Tennis_Borussia_Berlin"
 

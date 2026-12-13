@@ -4,12 +4,11 @@ A small tool-calling agent for answering natural-language questions over DBpedia
 
 ## Status
 - [x] `run_sparql`: guarded SPARQL tool (read-only check, adds DISTINCT/LIMIT, timeouts, never raises, keeps datatypes and language tags)
-- [x] `probe_entity`: list an entity's actual properties (dbo: vs dbp:)
+- [x] `probe_entity`: list an entity's actual properties (dbo: vs dbp:), or the properties that point to it (`direction="in"`, grouped with counts)
 - [x] `lookup_entity`: entity linking via DBpedia Lookup, falling back to an exact-label SPARQL search when Lookup is unreachable
 - [x] `search_properties` (v1): keyword search over the DBpedia ontology's classes and properties
 - [ ] `search_properties` (v2): embedding search, compared with v1
 - [x] LangGraph tool-calling agent (`kgqa/agent.py`, Gemini): answers simple questions such as "What is the capital of India?"
-- [ ] Incoming-link probing (e.g. which properties point to `dbr:President_of_France`)
 - [ ] Evaluation on Text2SPARQL DB26 (set-based P/R/F1)
 
 ## Why these guards

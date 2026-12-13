@@ -1,6 +1,6 @@
 import pytest
 
-from kgqa.probe import build_probe_query
+from kgqa.probe import build_probe_query, probe_entity
 
 DTU = "http://dbpedia.org/resource/Delhi_Technological_University"
 
@@ -71,3 +71,43 @@ def test_rejects_injection_keyword():
 def test_rejects_empty_keyword():
     with pytest.raises(ValueError):
         build_probe_query(DTU, "  ")
+
+
+PRESIDENT = "http://dbpedia.org/resource/President_of_France"
+
+
+def test_incoming_direction():
+    q = build_probe_query(PRESIDENT, direction="in")
+    assert f"?s ?p <{PRESIDENT}>" in q
+    assert "COUNT(DISTINCT ?s)" in q
+    assert "GROUP BY ?p" in q
+
+
+def test_incoming_keeps_noise_filter():
+    q = build_probe_query(PRESIDENT, direction="in")
+    assert "wikiPageWikiLink" in q
+
+
+def test_incoming_with_keyword():
+    q = build_probe_query(PRESIDENT, "Title", direction="in")
+    assert 'FILTER(CONTAINS(LCASE(STR(?p)), "title"))' in q
+
+
+def test_incoming_limit_is_last():
+    q = build_probe_query(PRESIDENT, direction="in", limit=20)
+    assert q.rstrip().endswith("ORDER BY DESC(?count)\nLIMIT 20")
+
+
+def test_default_direction_is_outgoing():
+    assert build_probe_query(DTU) == build_probe_query(DTU, direction="out")
+
+
+def test_rejects_bad_direction():
+    with pytest.raises(ValueError):
+        build_probe_query(PRESIDENT, direction="both")
+
+
+def test_probe_entity_bad_direction_is_data():
+    out = probe_entity(PRESIDENT, direction="sideways")
+    assert out["type"] == "error"
+    assert out["query_sent"] is None

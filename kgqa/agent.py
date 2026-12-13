@@ -29,15 +29,18 @@ Tools:
 entity in the question. Check the returned types and labels to pick the right one.
 - search_properties(concept, kind): finds ontology classes and properties \
 (dbo:) that match a concept such as "director" or "population".
-- probe_entity(uri, keyword): lists the properties an entity actually has, \
-optionally filtered by a keyword. Use it to confirm a property exists on the \
-entity before querying with it.
+- probe_entity(uri, keyword, direction): lists the properties an entity \
+actually has (direction "out"), or the properties other entities use to point \
+to it (direction "in"), optionally filtered by a keyword. Use it to confirm a \
+property exists before querying with it.
 - run_sparql(query): runs a read-only SELECT or ASK query.
 
 Steps:
 1. Find the URI of each entity with lookup_entity.
 2. Find candidate properties with search_properties.
-3. Confirm with probe_entity which properties the entity really uses.
+3. Confirm with probe_entity which properties the entity really uses. If \
+the answers are entities that link to a known entity (an office, an award, \
+a team), probe that entity with direction "in" to find the linking property.
 4. Write and run the query with run_sparql.
 5. If the result is empty or wrong, revise and retry. Do not repeat a query \
 that already failed.
@@ -102,14 +105,18 @@ def search_properties(concept: str, kind: str | None = None) -> str:
 
 
 @tool
-def probe_entity(uri: str, keyword: str | None = None) -> str:
-    """List the properties and values a DBpedia entity actually has.
+def probe_entity(uri: str, keyword: str | None = None, direction: str = "out") -> str:
+    """List the properties a DBpedia entity actually uses.
 
     uri must be a full http://dbpedia.org/resource/ URI. keyword (letters,
     digits and spaces only) keeps only properties whose URI contains it,
-    e.g. "capital". Use it to check which dbo: or dbp: property to query.
+    e.g. "capital".
+    direction "out" (default) lists the entity's own properties and values.
+    direction "in" lists the properties that point TO the entity, with how
+    many entities use each one and an example: use it when the answers link
+    to a known entity, e.g. people whose title is dbr:President_of_France.
     """
-    return _as_text(probe.probe_entity(uri, keyword))
+    return _as_text(probe.probe_entity(uri, keyword, direction=direction))
 
 
 @tool

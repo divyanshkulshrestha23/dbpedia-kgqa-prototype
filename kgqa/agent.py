@@ -16,6 +16,7 @@ from kgqa import lookup, probe, properties, sparql
 
 MODEL = os.environ.get("KGQA_MODEL", "gemini-3.5-flash-lite")
 MAX_LLM_CALLS = 12
+WRAP_UP_AT = 3
 MAX_TOOL_OUTPUT = 4000
 MODEL_TIMEOUT = 60
 MODEL_RETRIES = 2
@@ -66,6 +67,8 @@ Stopping:
 - As soon as a query returns non-empty results that plausibly answer the \
 question, give the final answer. Do not keep refining to make a list more \
 complete; some noise in the results is normal for DBpedia.
+- Do not add ORDER BY, extra filters or extra properties that the question \
+did not ask for.
 - If the question is unclear or not a factual question about DBpedia, say so \
 without calling any tools.
 - If you cannot find an answer after a few attempts, say so and give the \
@@ -160,11 +163,23 @@ def _run_tool(name: str, args: dict) -> dict:
         return {"type": "error", "message": f"{type(e).__name__}: {str(e)[:300]}"}
 
 
+def _budget_note(calls_used: int) -> str:
+    left = MAX_LLM_CALLS - calls_used
+    note = f"\n\nBudget: you have {left} model calls left, including this one."
+    if left <= WRAP_UP_AT:
+        note += (
+            " Give your final answer now, based on the best query you have "
+            "already run. Do not call more tools unless no query has returned "
+            "results yet."
+        )
+    return note
+
+
 def llm_call(state: AgentState) -> dict:
-    response = _model_with_tools().invoke(
-        [SystemMessage(content=SYSTEM_PROMPT)] + state["messages"]
-    )
-    return {"messages": [response], "llm_calls": state.get("llm_calls", 0) + 1}
+    calls_used = state.get("llm_calls", 0)
+    system = SystemMessage(content=SYSTEM_PROMPT + _budget_note(calls_used))
+    response = _model_with_tools().invoke([system] + state["messages"])
+    return {"messages": [response], "llm_calls": calls_used + 1}
 
 
 def tool_node(state: AgentState) -> dict:

@@ -44,3 +44,16 @@ def test_no_wrap_up_one_call_earlier(monkeypatch):
 
 def test_prompt_forbids_unasked_ordering():
     assert "Do not add ORDER BY" in agent.SYSTEM_PROMPT
+
+
+def test_prompt_requires_grounded_answers():
+    assert "Name only entities that appear in your query results" in agent.SYSTEM_PROMPT
+
+
+def test_prompt_asks_for_person_type_on_who_questions():
+    assert "?x a dbo:Person" in agent.SYSTEM_PROMPT
+
+
+def test_probe_docstring_says_keyword_filters_property_names():
+    assert "filters property names" in agent.probe_entity.description
+

@@ -62,6 +62,9 @@ things. If the entity has a property that stores the number directly \
   PREFIX dbr: <http://dbpedia.org/resource/>
   PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 - When selecting labels, filter to English: FILTER(LANG(?label) = "en").
+- When the question names the kind of answer, constrain the answer variable \
+to that type. For "who" questions use ?x a dbo:Person; for others use the \
+matching class (e.g. ?x a dbo:Film), found with search_properties(kind="class").
 
 Stopping:
 - As soon as a query returns non-empty results that plausibly answer the \
@@ -75,7 +78,8 @@ without calling any tools.
 last query you tried. Do not guess.
 
 Final answer: state the answer in one short sentence, then the SPARQL query \
-that produced it."""
+that produced it. Name only entities that appear in your query results; never \
+add names you know from elsewhere."""
 
 
 def _as_text(result: dict) -> str:
@@ -113,7 +117,8 @@ def probe_entity(uri: str, keyword: str | None = None, direction: str = "out") -
 
     uri must be a full http://dbpedia.org/resource/ URI. keyword (letters,
     digits and spaces only) keeps only properties whose URI contains it,
-    e.g. "capital".
+    e.g. "capital" or "title". It filters property names, not the linked
+    entities, so a keyword like "president" will not find presidents.
     direction "out" (default) lists the entity's own properties and values.
     direction "in" lists the properties that point TO the entity, with how
     many entities use each one and an example: use it when the answers link
